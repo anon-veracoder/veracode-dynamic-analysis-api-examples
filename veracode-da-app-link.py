@@ -146,11 +146,12 @@ def launch_app_linked_scan(application_name, url, verbose, criticality, start_no
         print(f"Unable to create DAST scan: {response.status_code}")
         
 def update_api_base():
+    global api_base
     api_key_id, api_key_secret = get_credentials()
     if api_key_id.startswith("vera01"):
-        api_base = api_base.replace("{intance}", "eu", 1)
+        api_base = api_base.replace("{instance}", "eu", 1)
     else:
-        api_base = api_base.replace("{intance}", "com", 1)
+        api_base = api_base.replace("{instance}", "com", 1)
 
 def main(argv):
     """Simple command line support for creating, deleting, and listing DA scanner variables"""

@@ -15,15 +15,19 @@ headers = {
 
 def print_help(status):
     """Prints command line options and exits"""
-    print("""veracode-da-scan-start.py -s <scan_name> -w <when_to_scan> [-d] [-l] [length] [-u] [unit] [scan schedule definition]
+    print("""veracode-da-scan-start.py -n <scan_name> -s <when_to_scan> [-d] [-b start_date] [-e end_date] [-t recurrence_type] [-a schedule_end_after] [-i recurrence_interval] [-w day_of_week] [-l length] [-u unit]
         Starts a scan for a DAST scan named <scan_name>
-        -w determines when the scan should start:
-          now
-          once
-          scheduled
-        -Once:
-         - --start_date/-b:
-            date to start scan, formatted as 2019-09-27T16:49:00-04:00
+        -n: scan name (required)
+        -s: when the scan should start - now, once, or scheduled (required)
+        -b: start date (required for 'once' and 'scheduled'), formatted as 2019-09-27T16:49:00-04:00
+        -e: end date (for 'scheduled')
+        -t: recurrence type (default: WEEKLY)
+        -a: schedule end after occurrences (default: 2)
+        -i: recurrence interval (default: 1)
+        -w: day of week (default: FRIDAY)
+        -l: scan duration length (default: 1)
+        -u: scan duration unit (default: DAY)
+        -d: verbose/debug output
 """)
     sys.exit(status)
 
@@ -34,12 +38,17 @@ def find_exact_match(scan_list, scan_name):
     return -1
 
 def start_scan(scan_name, schedule, verbose, action):
-    path = f"{api_base}/was/configservice/v1/analyses?name={scan_name}"
+    path = f"{api_base}was/configservice/v1/analyses?name={scan_name}"
     response = requests.get(path, auth=RequestsAuthPluginVeracodeHMAC(), headers=headers)
     data = response.json()
 
     if verbose:
         print(data)
+
+    if response.status_code != 200:
+        print(f"API error: {response.status_code}")
+        print(data)
+        sys.exit(1)
 
     print(f"Starting scan for {scan_name}")
 
@@ -75,7 +84,7 @@ def start_scan(scan_name, schedule, verbose, action):
     if verbose:
         print(scan_request)
     
-    scan_path = f"{api_base}/was/configservice/v1/analyses/{analysis_id}?method=PATCH"
+    scan_path = f"{api_base}was/configservice/v1/analyses/{analysis_id}?method=PATCH"
     response = requests.put(scan_path, auth=RequestsAuthPluginVeracodeHMAC(), headers=headers, json=json.loads(scan_request))
 
     if verbose:
@@ -132,11 +141,12 @@ def get_schedule_action(schedule):
     return ""
 
 def update_api_base():
+    global api_base
     api_key_id, api_key_secret = get_credentials()
     if api_key_id.startswith("vera01"):
-        api_base = api_base.replace("{intance}", "eu", 1)
+        api_base = api_base.replace("{instance}", "eu", 1)
     else:
-        api_base = api_base.replace("{intance}", "com", 1)
+        api_base = api_base.replace("{instance}", "com", 1)
 
 def main(argv):
     """Simple command line support for creating, deleting, and listing DA scanner variables"""
