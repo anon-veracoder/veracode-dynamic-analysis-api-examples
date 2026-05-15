@@ -45,6 +45,24 @@ Otherwise you will need to set environment variables:
     export VERACODE_API_KEY_ID=<YOUR_API_KEY_ID>
     export VERACODE_API_KEY_SECRET=<YOUR_API_KEY_SECRET>
 
+### Selecting API Backend
+
+By default, all scripts use the WAS API (`was/configservice/v1/`). To use the newer DAE API, add the `-api dae` flag:
+
+```bash
+# Use WAS API (default, backward compatible)
+python veracode-da-scanner-vars.py -l
+
+# Use DAE API
+python veracode-da-scanner-vars.py -l -api dae
+```
+
+**API Capabilities:**
+- **WAS API**: Full support for scans, applications, and variables
+- **DAE API**: Variables and target management supported; limited scan query support
+
+See `docs/API_SELECTION.md` for detailed API operation matrix.
+
 ### Scanner Variables
 
     scanner-variables-example.py [-x <variable_name>] [-k <variable_name> -v <variable_value>] [-l]
