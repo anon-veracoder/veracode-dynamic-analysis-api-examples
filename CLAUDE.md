@@ -136,6 +136,8 @@ Recent refactoring established these patterns; maintain them:
 - **Unused Code Removal**: Remove unused imports (`RequestsAuthPluginVeracodeHMAC`, `get_credentials`) and unused getopt arguments (use `opts, _ = getopt.getopt()`)
 - **DRY Principle**: Extract duplicate functions to `utils.py` (e.g., `find_exact_match()` was previously defined in two scripts)
 - **Exit Logic**: Use `return` after successful operations, not `sys.exit()`, to allow proper control flow (especially in recursive functions)
+- **Client Layer Method Extraction**: Variable management methods (`list_variables()`, `set_variable()`, `delete_variable()`) are nearly identical across WAS and DAE clients except for error message prefixes. Future updates should move these to base `APIClient` class with backend-aware error messages to eliminate duplication.
+- **JSON String Templating**: Avoid `.replace()` for JSON construction (fragile, error-prone). Prefer: `payload = {"key": value}; json.dumps(payload)` instead of string template manipulation.
 
 ## Common Issues & Patterns
 
@@ -158,6 +160,10 @@ payload_str = json.dumps(payload)
 **Exit Behavior**: Scripts exit with status 0 even when no resource is found (e.g., `scan_name` has no match). For automation, check stdout/stderr for "No ... found" rather than relying on exit codes.
 
 **Unsupported DAE Operations**: The DAE client raises `NotImplementedError` for operations not yet supported on DAE API (e.g., list applications). Scripts catch these and report clearly which operations require WAS API.
+
+**Recursive Resource Creation Anti-Pattern**: After creating a resource, avoid re-querying it immediately. Instead, pass the created resource to recursive calls (e.g., `launch_app_linked_scan()`) to eliminate redundant API calls. Example: return created app from `create_application()` and pass via `query_data` parameter.
+
+**getopt Flag Mismatch Bug**: When adding long-form flags like `--api`, ensure the check in the option handler matches. Example: if declaring `"api="` in long options, use `if opt == '--api'`, not `if opt in ('-a', '--api')` with mismatched short form.
 
 ## Troubleshooting
 

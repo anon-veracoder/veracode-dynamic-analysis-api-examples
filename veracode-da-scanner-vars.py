@@ -98,7 +98,7 @@ def main(argv):
                 variable_value = arg
             if opt in ('-x', '--delete_key'):
                 delete_key = arg
-            if opt in ('-a', '--api'):
+            if opt == '--api':
                 api_type = arg
 
         from veracode_api_client import get_api_client

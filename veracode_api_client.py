@@ -22,6 +22,11 @@ class APIClient(ABC):
             return "https://api.veracode.eu/"
         return "https://api.veracode.com/"
 
+    def _debug_print(self, message: str) -> None:
+        """Print debug message if verbose mode enabled."""
+        if self.verbose:
+            print(message)
+
     @abstractmethod
     def query_resource(self, resource_type: str, query_params: Dict[str, Any]) -> Dict[str, Any]:
         """Query resource by name/ID. Returns response dict."""

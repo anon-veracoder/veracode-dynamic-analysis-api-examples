@@ -12,11 +12,6 @@ class WASClient(APIClient):
         super().__init__(region, verbose)
         self.api_base = f"{self.api_base}was/configservice/v1/"
 
-    def _debug_print(self, message: str) -> None:
-        """Print debug message if verbose mode enabled."""
-        if self.verbose:
-            print(message)
-
     def query_resource(self, resource_type: str, query_params: Dict[str, Any]) -> Dict[str, Any]:
         """Query resource by name. Supports: 'scan', 'application'."""
         if resource_type == "scan":

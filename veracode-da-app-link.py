@@ -19,10 +19,10 @@ def print_help():
     sys.exit()
 
 def create_application(application_name, criticality, verbose, client):
-    """Create application using the specified API client."""
+    """Create application using the specified API client. Returns created app or None."""
     if criticality is None:
         print("To create an application, it is necessary to provide a business criticality (--criticality, -c)")
-        return False
+        return None
     print(f"Creating application called: {application_name}")
 
     payload = {
@@ -37,37 +37,45 @@ def create_application(application_name, criticality, verbose, client):
         if verbose:
             print(result)
         print("Successfully created application profile.")
-        return True
+        return result
     except Exception as e:
         print(f"Unable to create application profile: {e}")
-        return False
+        return None
 
 
-def launch_app_linked_scan(application_name, url, verbose, criticality, start_now, client, api_type):
+def launch_app_linked_scan(application_name, url, verbose, criticality, start_now, client, api_type, query_data=None):
     """Launch application-linked scan using the specified API client."""
     try:
-        # Query for application
-        data = client.query_resource("application", {"application_name": application_name})
+        # Query for application (unless already provided to avoid redundant queries after creation)
+        if query_data is None:
+            data = client.query_resource("application", {"application_name": application_name})
+        else:
+            data = query_data
 
-        if verbose:
+        if verbose and query_data is None:
             print(data)
 
         print(f"Initializing scan for url: {url} and search query {application_name}")
 
-        if len(data["_embedded"]["platform_applications"]) > 1:
+        apps = data["_embedded"]["platform_applications"]
+        if len(apps) > 1:
             print(f"Warning - multiple applications found for {application_name}")
             print("Looking for exact match: ")
-            selected_index = find_exact_match(data["_embedded"]["platform_applications"], application_name)
+            selected_index = find_exact_match(apps, application_name)
             if selected_index < 0:
                 print("No exact match found, creating new application.")
-                if create_application(application_name, criticality, verbose, client):
-                    launch_app_linked_scan(application_name, url, verbose, criticality, start_now, client, api_type)
+                created_app = create_application(application_name, criticality, verbose, client)
+                if created_app:
+                    new_data = {"_embedded": {"platform_applications": [created_app]}}
+                    launch_app_linked_scan(application_name, url, verbose, criticality, start_now, client, api_type, new_data)
                     return
                 sys.exit(0)
-        elif len(data["_embedded"]["platform_applications"]) == 0:
+        elif len(apps) == 0:
             print("No applications defined, creating new application.")
-            if create_application(application_name, criticality, verbose, client):
-                launch_app_linked_scan(application_name, url, verbose, criticality, start_now, client, api_type)
+            created_app = create_application(application_name, criticality, verbose, client)
+            if created_app:
+                new_data = {"_embedded": {"platform_applications": [created_app]}}
+                launch_app_linked_scan(application_name, url, verbose, criticality, start_now, client, api_type, new_data)
                 return
             sys.exit(0)
         else:

@@ -13,11 +13,6 @@ class DAEClient(APIClient):
         super().__init__(region, verbose)
         self.api_base = f"{self.api_base}dae/api/tcs-api/api/v1/"
 
-    def _debug_print(self, message: str) -> None:
-        """Print debug message if verbose mode enabled."""
-        if self.verbose:
-            print(message)
-
     def query_resource(self, resource_type: str, query_params: Dict[str, Any]) -> Dict[str, Any]:
         """Query resource by name. Supports targets."""
         if resource_type == "target":
