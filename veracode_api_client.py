@@ -2,6 +2,7 @@
 from abc import ABC, abstractmethod
 import requests
 from typing import Dict, Any
+from veracode_api_signing.credentials import get_credentials
 
 class APIClient(ABC):
     """Abstract base class for API backends."""
@@ -55,3 +56,40 @@ class APIClient(ABC):
     def delete_variable(self, variable_id: str) -> None:
         """Delete scanner variable by ID."""
         pass
+
+
+def get_region_from_credentials() -> str:
+    """Detect region (eu or com) from API key prefix."""
+    api_key_id, _ = get_credentials()
+    if api_key_id.startswith("vera01"):
+        return "eu"
+    return "com"
+
+
+def get_api_client(api_type: str, region: str = None, verbose: bool = False) -> APIClient:
+    """Factory function to get appropriate API client.
+
+    Args:
+        api_type: "was" or "dae"
+        region: "com" or "eu" (if None, auto-detect from credentials)
+        verbose: Enable debug output
+
+    Returns:
+        APIClient instance
+
+    Raises:
+        ValueError: If api_type is unknown
+    """
+    if region is None:
+        region = get_region_from_credentials()
+
+    api_type_lower = api_type.lower()
+
+    if api_type_lower == "was":
+        from was_client import WASClient
+        return WASClient(region, verbose)
+    elif api_type_lower == "dae":
+        from dae_client import DAEClient
+        return DAEClient(region, verbose)
+    else:
+        raise ValueError(f"Unknown API type: {api_type}. Must be 'was' or 'dae'.")
