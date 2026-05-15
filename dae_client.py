@@ -4,6 +4,7 @@ from veracode_api_signing.plugin_requests import RequestsAuthPluginVeracodeHMAC
 import requests
 from typing import Dict, Any
 import json
+from urllib.parse import urlencode
 
 class DAEClient(APIClient):
     """Veracode DAE API backend (dae/api/tcs-api/api/v1/)."""
@@ -18,11 +19,30 @@ class DAEClient(APIClient):
             print(message)
 
     def query_resource(self, resource_type: str, query_params: Dict[str, Any]) -> Dict[str, Any]:
-        """Query resource by name. Unsupported in DAE."""
-        raise NotImplementedError(
-            f"DAE does not support direct {resource_type} queries by name. "
-            f"Use target-based discovery instead via targets endpoint."
-        )
+        """Query resource by name. Supports targets."""
+        if resource_type == "target":
+            endpoint = "targets"
+            path = f"{self.api_base}{endpoint}"
+
+            query_string = urlencode(query_params) if query_params else ""
+            full_path = f"{path}?{query_string}" if query_string else path
+
+            self._debug_print(f"GET {full_path}")
+            response = requests.get(full_path, auth=RequestsAuthPluginVeracodeHMAC(), headers=self.headers)
+
+            if not response.ok:
+                raise RuntimeError(f"DAE query failed: {response.status_code} {response.text}")
+
+            data = response.json()
+            self._debug_print(f"Response: {json.dumps(data)}")
+            return data
+
+        if resource_type in ("scan", "application"):
+            raise NotImplementedError(
+                f"DAE does not support direct {resource_type} queries by name. "
+                f"Use target-based discovery instead via targets endpoint."
+            )
+        raise ValueError(f"Unknown resource type for DAE: {resource_type}")
 
     def create_resource(self, resource_type: str, payload: Dict[str, Any]) -> Dict[str, Any]:
         """Create new resource. DAE supports: target, analysis_profile."""
@@ -124,3 +144,23 @@ class DAEClient(APIClient):
 
         if not response.ok:
             raise RuntimeError(f"DAE delete variable failed: {response.status_code} {response.text}")
+
+    def start_analysis_run(self, target_id: str, schedule: Dict[str, Any]) -> Dict[str, Any]:
+        """Start an analysis run on a target."""
+        endpoint = "analysis_run"
+        path = f"{self.api_base}{endpoint}"
+
+        payload = {
+            "id": target_id,
+            "schedule": schedule
+        }
+
+        self._debug_print(f"POST {path}")
+        self._debug_print(f"Body: {json.dumps(payload)}")
+
+        response = requests.post(path, auth=RequestsAuthPluginVeracodeHMAC(), headers=self.headers, json=payload)
+
+        if not response.ok:
+            raise RuntimeError(f"DAE analysis run failed: {response.status_code} {response.text}")
+
+        return response.json()

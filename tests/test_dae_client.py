@@ -19,8 +19,30 @@ class TestDAEClientInit(unittest.TestCase):
         client = DAEClient(region="eu", verbose=False)
         self.assertEqual(client.api_base, "https://api.veracode.eu/dae/api/tcs-api/api/v1/")
 
-    def test_dae_client_unsupported_operations_raise_error(self):
-        """Verify unsupported operations raise NotImplementedError."""
+    @patch('dae_client.requests.get')
+    def test_dae_client_query_target_by_name(self, mock_get):
+        """Verify DAE client can query targets by name."""
+        mock_response = MagicMock()
+        mock_response.ok = True
+        mock_response.json.return_value = {
+            "_embedded": {
+                "targets": [
+                    {"id": "abc123", "name": "dvwa-demo-full"}
+                ]
+            }
+        }
+        mock_get.return_value = mock_response
+
+        client = DAEClient(region="com", verbose=False)
+        result = client.query_resource("target", {"name": "dvwa-demo-full"})
+
+        mock_get.assert_called_once()
+        call_args = mock_get.call_args
+        self.assertIn("targets?name=dvwa-demo-full", call_args[0][0])
+        self.assertEqual(result["_embedded"]["targets"][0]["name"], "dvwa-demo-full")
+
+    def test_dae_client_query_scan_raises_error(self):
+        """Verify querying scans raises NotImplementedError."""
         client = DAEClient(region="com", verbose=False)
 
         with self.assertRaises(NotImplementedError) as ctx:

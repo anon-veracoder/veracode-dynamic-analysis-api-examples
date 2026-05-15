@@ -24,56 +24,78 @@ def print_help(status):
 """)
     sys.exit(status)
 
-def start_scan(scan_name, schedule, verbose, action, client):
-    data = client.query_resource("scan", {"name": scan_name})
+def start_scan(scan_name, schedule, verbose, action, client, api_type):
+    if api_type == "was":
+        resource_type = "scan"
+        collection = "analyses"
+        id_field = "analysis_id"
+    elif api_type == "dae":
+        resource_type = "target"
+        collection = "targets"
+        id_field = "target_id"
+    else:
+        raise ValueError(f"Unknown API type: {api_type}")
+
+    data = client.query_resource(resource_type, {"name": scan_name})
 
     if verbose:
         print(data)
 
     print(f"Starting scan for {scan_name}")
 
-    if len(data["_embedded"]["analyses"]) > 1:
+    if len(data["_embedded"][collection]) > 1:
         print(f"Warning - multiple applications found for {scan_name}")
         print("Looking for exact match: ")
-        selected_index = find_exact_match(data["_embedded"]["analyses"], scan_name)
+        selected_index = find_exact_match(data["_embedded"][collection], scan_name)
         if selected_index < 0:
             print(f"No scan named {scan_name} found.")
             sys.exit(0)
-    elif len(data["_embedded"]["analyses"]) == 0:
+    elif len(data["_embedded"][collection]) == 0:
         print(f"No scan named {scan_name} found.")
         sys.exit(0)
     else:
         print("Scan found")
         selected_index = 0
 
-    matched_scan_name = data["_embedded"]["analyses"][selected_index]["name"]
-    analysis_id = data["_embedded"]["analyses"][selected_index]["analysis_id"]
+    matched_scan_name = data["_embedded"][collection][selected_index]["name"]
+    analysis_id = data["_embedded"][collection][selected_index][id_field]
 
     print(f"Starting Dynamic Analysis with analysis id '{analysis_id}' and scan name '{matched_scan_name}' for search term '{scan_name}'")
 
-    scan_request = r'''
+    if api_type == "was":
+        scan_request = r'''
     {
         "name": "{matched_scan_name}",
         "schedule": {
             {schedule}
         }
     }'''
-    scan_request = scan_request.replace("{matched_scan_name}", matched_scan_name, 1)
-    scan_request = scan_request.replace("{schedule}", schedule, 2)
+        scan_request = scan_request.replace("{matched_scan_name}", matched_scan_name, 1)
+        scan_request = scan_request.replace("{schedule}", schedule, 2)
 
-    if verbose:
-        print(scan_request)
+        if verbose:
+            print(scan_request)
 
-    result = client.update_resource("scan", analysis_id, json.loads(scan_request))
+        result = client.update_resource("scan", analysis_id, json.loads(scan_request))
 
-    if verbose:
-        print(f"status code {result['code']}")
-    if result['code'] == 204:
+        if verbose:
+            print(f"status code {result['code']}")
+        if result['code'] == 204:
+            print(f"Successfully {action} for {matched_scan_name}.")
+        else:
+            print(f"Unable to start DAST scan: {result['code']}")
+            if 'error' in result:
+                print(result['error'])
+    elif api_type == "dae":
+        schedule_dict = json.loads("{" + schedule + "}")
+        if verbose:
+            print(json.dumps({"id": analysis_id, "schedule": schedule_dict}))
+
+        result = client.start_analysis_run(analysis_id, schedule_dict)
+
+        if verbose:
+            print(f"Response: {json.dumps(result)}")
         print(f"Successfully {action} for {matched_scan_name}.")
-    else:
-        print(f"Unable to start DAST scan: {result['code']}")
-        if 'error' in result:
-            print(result['error'])
 
 def get_schedule_parameter_value(schedule, start_date, end_date, recurrence_type, schedule_end_after, recurrence_interval, day_of_week, length, unit):
     schedule_string = ""
@@ -171,10 +193,14 @@ def main(argv):
         client = get_api_client(api_type, verbose=verbose)
 
         if scan_name:
-            start_scan(scan_name, get_schedule_parameter_value(schedule,
-                start_date, end_date, recurrence_type, schedule_end_after,
-                recurrence_interval, day_of_week, length, unit),
-                verbose, get_schedule_action(schedule), client)
+            try:
+                start_scan(scan_name, get_schedule_parameter_value(schedule,
+                    start_date, end_date, recurrence_type, schedule_end_after,
+                    recurrence_interval, day_of_week, length, unit),
+                    verbose, get_schedule_action(schedule), client, api_type)
+            except NotImplementedError as e:
+                print(f"Operation not supported with {api_type} API: {e}")
+                sys.exit(1)
         else:
             print_help(1)
 

@@ -32,6 +32,13 @@ The scripts use a backend-agnostic abstraction layer to support both WAS and DAE
 
 All scripts call client methods (`query_resource()`, `create_resource()`, `update_resource()`, `delete_resource()`, `list_variables()`, `set_variable()`, `delete_variable()`) rather than using `requests` directly. This allows switching between APIs with just the `-api` flag.
 
+### Shared Utilities
+
+- **`utils.py`** — Common functions extracted for reuse across scripts:
+  - `find_exact_match(name, results)` — Matches resource by exact name when multiple results returned; used by scan-start and app-link scripts
+
+This module prevents code duplication and ensures consistent behavior across scripts.
+
 ### API Patterns
 
 All scripts follow a common pattern:
@@ -41,6 +48,12 @@ All scripts follow a common pattern:
 3. Call client methods for CRUD operations (abstraction handles actual HTTP requests)
 4. Handle response JSON and match results (e.g., finding exact scan/app name matches when multiple results exist)
 5. Perform operations via client methods (GET queries, POST creation, PUT/PATCH updates, DELETE removal)
+
+### Error Handling & Unsupported Operations
+
+- **DAE API Limitations:** Some operations (e.g., listing applications) are not yet supported on DAE API
+- **Handling:** Scripts catch `NotImplementedError` raised by DAE client and report which backend is required
+- **Example:** `veracode-da-app-link.py` requires WAS API for application queries; DAE supports scan creation only
 
 ### Naming & Matching Logic
 
@@ -108,6 +121,10 @@ python3 -m pytest tests/test_integration_scan_start.py -v
 The project includes:
 - **Unit tests**: API client factory, models, client implementations
 - **Integration tests**: Full end-to-end tests for each script with both WAS and DAE APIs (requires valid Veracode credentials in `~/.veracode/credentials`)
+
+**Test Categories:**
+- **Unit tests** (`test_api_models.py`, `test_veracode_api_client.py`, etc.) — Test individual components in isolation
+- **Integration tests** (`test_integration_*.py`) — Full end-to-end tests with both WAS and DAE APIs; require valid Veracode credentials
 
 ## Code Quality Standards
 
