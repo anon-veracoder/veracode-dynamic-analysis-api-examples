@@ -131,6 +131,7 @@ def main(argv):
     try:
         verbose = False
         scan_name = ""
+        schedule = ""
         start_date = ""
         end_date = ""
         recurrence_type = "WEEKLY"
