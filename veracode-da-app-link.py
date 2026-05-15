@@ -9,13 +9,15 @@ from veracode_api_signing.credentials import get_credentials
 
 def print_help():
     """Prints command line options and exits"""
-    print("""veracode-da-app-link.py -a <application_name> -u <target_url> [-d] [-n] [-c "<business_criticality>"]
+    print("""veracode-da-app-link.py -a <application_name> -u <target_url> [-d] [-n] [-c "<business_criticality>"] [--api {was|dae}]
         Starts a scan of <target_url> linked to an application identified in the Veracode Platform by <application_name>
 """)
     print("Optional arguments: ")
     print(" --criticality(-c): Mandatory if no application profile exists for <application_name>.")
     print("                    Sets the business criticality of the new application profile")
     print(" -n: Flag to tell the scanner to start a scan right away. Disabled by default")
+    print(" -d: Verbose/debug output")
+    print(" --api: API backend to use - was or dae (default: was)")
     sys.exit()
 
 def create_application(application_name, criticality, verbose, client):

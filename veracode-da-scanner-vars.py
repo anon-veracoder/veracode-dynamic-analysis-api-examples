@@ -7,12 +7,13 @@ from veracode_api_signing.plugin_requests import RequestsAuthPluginVeracodeHMAC
 
 def print_help():
     """Prints command line options and exits"""
-    print("""scanner-variables-example.py [-x variable_name] [-k <variable_name> -v <variable_value>] [-l]
+    print("""veracode-da-scanner-vars.py [-x variable_name] [-k <variable_name> -v <variable_value>] [-l] [--api {was|dae}]
         -l          List all variables defined at account level.
         -d          Debug mode, prints out requests / response JSON.
         -k          Variable key to add, can be referenced in selenium scripts with ${variable_name}
         -v          Value of variable
         -x          Variable id to delete (id can be obtained from -l)
+        --api       API backend to use - was or dae (default: was)
 """)
     sys.exit()
 

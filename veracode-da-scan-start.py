@@ -9,7 +9,7 @@ from veracode_api_signing.credentials import get_credentials
 
 def print_help(status):
     """Prints command line options and exits"""
-    print("""veracode-da-scan-start.py -n <scan_name> -s <when_to_scan> [-d] [-b start_date] [-e end_date] [-t recurrence_type] [-a schedule_end_after] [-i recurrence_interval] [-w day_of_week] [-l length] [-u unit]
+    print("""veracode-da-scan-start.py -n <scan_name> -s <when_to_scan> [-d] [-b start_date] [-e end_date] [-t recurrence_type] [-a schedule_end_after] [-i recurrence_interval] [-w day_of_week] [-l length] [-u unit] [--api {was|dae}]
         Starts a scan for a DAST scan named <scan_name>
         -n: scan name (required)
         -s: when the scan should start - now, once, or scheduled (required)
@@ -22,6 +22,7 @@ def print_help(status):
         -l: scan duration length (default: 1)
         -u: scan duration unit (default: DAY)
         -d: verbose/debug output
+        --api: API backend to use - was or dae (default: was)
 """)
     sys.exit(status)
 
