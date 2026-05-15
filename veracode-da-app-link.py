@@ -2,9 +2,7 @@ import sys
 import requests
 import getopt
 import json
-from veracode_api_signing.plugin_requests import RequestsAuthPluginVeracodeHMAC
-
-from veracode_api_signing.credentials import get_credentials
+from utils import find_exact_match
 
 
 def print_help():
@@ -45,18 +43,11 @@ def create_application(application_name, criticality, verbose, client):
         return False
 
 
-def find_exact_match(application_list, application_name):
-    for index in range(len(application_list)):
-        if application_list[index]["name"] == application_name:
-            return index    
-    return -1
-
 def launch_app_linked_scan(application_name, url, verbose, criticality, start_now, client, api_type):
     """Launch application-linked scan using the specified API client."""
     try:
         # Query for application
-        response_data = client.query_resource("application", {"application_name": application_name})
-        data = response_data
+        data = client.query_resource("application", {"application_name": application_name})
 
         if verbose:
             print(data)
@@ -66,26 +57,29 @@ def launch_app_linked_scan(application_name, url, verbose, criticality, start_no
         if len(data["_embedded"]["platform_applications"]) > 1:
             print(f"Warning - multiple applications found for {application_name}")
             print("Looking for exact match: ")
-            selectedIndex = find_exact_match(data["_embedded"]["platform_applications"], application_name)
-            if selectedIndex < 0:
+            selected_index = find_exact_match(data["_embedded"]["platform_applications"], application_name)
+            if selected_index < 0:
                 print("No exact match found, creating new application.")
                 if create_application(application_name, criticality, verbose, client):
                     launch_app_linked_scan(application_name, url, verbose, criticality, start_now, client, api_type)
+                    return
                 sys.exit(0)
         elif len(data["_embedded"]["platform_applications"]) == 0:
             print("No applications defined, creating new application.")
             if create_application(application_name, criticality, verbose, client):
                 launch_app_linked_scan(application_name, url, verbose, criticality, start_now, client, api_type)
+                return
             sys.exit(0)
         else:
             print("Application found")
-            selectedIndex = 0
+            selected_index = 0
 
-        matched_app_name = data["_embedded"]["platform_applications"][selectedIndex]["name"]
-        uuid = data["_embedded"]["platform_applications"][selectedIndex]["uuid"]
+        matched_app_name = data["_embedded"]["platform_applications"][selected_index]["name"]
+        uuid = data["_embedded"]["platform_applications"][selected_index]["uuid"]
 
         print(f"Starting Dynamic Analysis for uuid '{uuid}' and application name '{matched_app_name}' for search term '{application_name}'")
 
+        scan_name = f"scan-{matched_app_name}-{url.split('//')[1].split('/')[0]}"
         scan_request = r'''{
               "name": "{scan_name}",
               "scans": [
@@ -102,8 +96,8 @@ def launch_app_linked_scan(application_name, url, verbose, criticality, start_no
               ]{schedule}
             }'''
         scan_request = scan_request.replace("{uuid}", uuid, 1)
-        scan_request = scan_request.replace("{url}", url, 2)
-        scan_request = scan_request.replace("{scan_name}", url, 2)
+        scan_request = scan_request.replace("{url}", url, 1)
+        scan_request = scan_request.replace("{scan_name}", scan_name, 1)
 
         if start_now:
             schedule = r''', "schedule": {
@@ -137,12 +131,13 @@ def main(argv):
     """Simple command line support for creating, deleting, and listing DA scanner variables"""
     try:
         application_name = ''
+        target_url = ''
         verbose = False
         start_now = False
         criticality=None
         api_type = "was"  # Default to WAS
 
-        opts, args = getopt.getopt(argv, "hda:u:c:n",
+        opts, _ = getopt.getopt(argv, "hda:u:c:n",
                                    ["help", "application_name=", "target_url=", "criticality=", "api="])
         for opt, arg in opts:
             if opt == '-h':

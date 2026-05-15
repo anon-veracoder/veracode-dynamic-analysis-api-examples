@@ -2,7 +2,6 @@ import sys
 import requests
 import getopt
 import json
-from veracode_api_signing.plugin_requests import RequestsAuthPluginVeracodeHMAC
 
 
 def print_help():
@@ -39,10 +38,12 @@ def list_scanner_variables(verbose, client):
                                              
 def set_scanner_variable(verbose, key, value, client):
     """Create a new scanner variable."""
-    if not value:
-        value = "correct horse battery staple"
     if not key:
-        key = "PASSWORD"
+        print("Error: Variable key (-k) is required")
+        sys.exit(1)
+    if not value:
+        print("Error: Variable value (-v) is required")
+        sys.exit(1)
     print(f"Setting scanner variable {key}")
 
     try:
@@ -82,7 +83,7 @@ def main(argv):
         delete_key = ''
         api_type = "was"
 
-        opts, args = getopt.getopt(argv, "hdlk:v:x:a:",
+        opts, _ = getopt.getopt(argv, "hdlk:v:x:",
                                    ["key=", "value=", "delete_key=", "api="])
         for opt, arg in opts:
             if opt == '-h':

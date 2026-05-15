@@ -28,6 +28,7 @@ The scripts use a backend-agnostic abstraction layer to support both WAS and DAE
 - **`was_client.py`** — `WASClient` implementation for legacy WAS API (`was/configservice/v1/`)
 - **`dae_client.py`** — `DAEClient` implementation for newer DAE API (`dae/api/tcs-api/api/v1/`)
 - **`api_models.py`** — Normalized dataclasses (`ScanResource`, `ApplicationResource`, `VariableResource`) for consistent responses across backends
+- **`utils.py`** — Shared utility functions (e.g., `find_exact_match()` for resource name matching)
 
 All scripts call client methods (`query_resource()`, `create_resource()`, `update_resource()`, `delete_resource()`, `list_variables()`, `set_variable()`, `delete_variable()`) rather than using `requests` directly. This allows switching between APIs with just the `-api` flag.
 
@@ -108,6 +109,17 @@ The project includes:
 - **Unit tests**: API client factory, models, client implementations
 - **Integration tests**: Full end-to-end tests for each script with both WAS and DAE APIs (requires valid Veracode credentials in `~/.veracode/credentials`)
 
+## Code Quality Standards
+
+Recent refactoring established these patterns; maintain them:
+
+- **PEP 8 Naming**: Use snake_case for variables (`selected_index`, not `selectedIndex`)
+- **Variable Initialization**: Initialize all variables before use in conditional blocks (e.g., `target_url = ''` before getopt loop in `veracode-da-app-link.py`)
+- **Required Parameters**: Avoid hardcoded dummy defaults; make parameters required and exit with clear error messages if missing
+- **Unused Code Removal**: Remove unused imports (`RequestsAuthPluginVeracodeHMAC`, `get_credentials`) and unused getopt arguments (use `opts, _ = getopt.getopt()`)
+- **DRY Principle**: Extract duplicate functions to `utils.py` (e.g., `find_exact_match()` was previously defined in two scripts)
+- **Exit Logic**: Use `return` after successful operations, not `sys.exit()`, to allow proper control flow (especially in recursive functions)
+
 ## Common Issues & Patterns
 
 **URL/Path Construction**: Client implementations auto-construct API paths. The base URL ends with `/`; path components should not start with `/`. Example: `{api_base}was/configservice/v1/analyses` (correct) vs `{api_base}/was/configservice/v1/analyses` (breaks HMAC). This is handled by the client classes, so scripts don't construct paths directly.
@@ -115,6 +127,16 @@ The project includes:
 **Region Detection**: Moved from script-level to client initialization. Each client detects region from credentials via `get_region_from_credentials()` in `veracode_api_client.py`. API key prefix `vera01` = EU, otherwise = COM.
 
 **String Templating**: Scripts still use raw string templates with `.replace()` for JSON construction in some operations (e.g., `veracode-da-scan-start.py`). This works but is fragile—be careful when modifying JSON request bodies.
+
+**Future refactoring**: Consider replacing `.replace()` patterns with dict-based construction + `json.dumps()` for robustness. Example:
+```python
+# Current (fragile):
+payload_str = '{"name": "{scan_name}", ...}'.replace("{scan_name}", scan_name, 1)
+
+# Recommended (safer):
+payload = {"name": scan_name, ...}
+payload_str = json.dumps(payload)
+```
 
 **Exit Behavior**: Scripts exit with status 0 even when no resource is found (e.g., `scan_name` has no match). For automation, check stdout/stderr for "No ... found" rather than relying on exit codes.
 

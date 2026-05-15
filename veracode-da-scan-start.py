@@ -2,9 +2,7 @@ import sys
 import requests
 import getopt
 import json
-from veracode_api_signing.plugin_requests import RequestsAuthPluginVeracodeHMAC
-
-from veracode_api_signing.credentials import get_credentials
+from utils import find_exact_match
 
 
 def print_help(status):
@@ -26,12 +24,6 @@ def print_help(status):
 """)
     sys.exit(status)
 
-def find_exact_match(scan_list, scan_name):
-    for index in range(len(scan_list)):
-        if scan_list[index]["name"] == scan_name:
-            return index    
-    return -1
-
 def start_scan(scan_name, schedule, verbose, action, client):
     data = client.query_resource("scan", {"name": scan_name})
 
@@ -43,8 +35,8 @@ def start_scan(scan_name, schedule, verbose, action, client):
     if len(data["_embedded"]["analyses"]) > 1:
         print(f"Warning - multiple applications found for {scan_name}")
         print("Looking for exact match: ")
-        selectedIndex = find_exact_match(data["_embedded"]["analyses"], scan_name)
-        if selectedIndex < 0:
+        selected_index = find_exact_match(data["_embedded"]["analyses"], scan_name)
+        if selected_index < 0:
             print(f"No scan named {scan_name} found.")
             sys.exit(0)
     elif len(data["_embedded"]["analyses"]) == 0:
@@ -52,10 +44,10 @@ def start_scan(scan_name, schedule, verbose, action, client):
         sys.exit(0)
     else:
         print("Scan found")
-        selectedIndex = 0
+        selected_index = 0
 
-    matched_scan_name = data["_embedded"]["analyses"][selectedIndex]["name"]
-    analysis_id = data["_embedded"]["analyses"][selectedIndex]["analysis_id"]
+    matched_scan_name = data["_embedded"]["analyses"][selected_index]["name"]
+    analysis_id = data["_embedded"]["analyses"][selected_index]["analysis_id"]
 
     print(f"Starting Dynamic Analysis with analysis id '{analysis_id}' and scan name '{matched_scan_name}' for search term '{scan_name}'")
 
@@ -143,7 +135,7 @@ def main(argv):
         unit = "DAY"
         api_type = "was"
 
-        opts, args = getopt.getopt(argv, "hdn:s:b:e:t:a:i:w:l:u",
+        opts, _ = getopt.getopt(argv, "hdn:s:b:e:t:a:i:w:l:u",
                                    ["name=", "schedule=", "start_date=", "end_date=",
                                    "recurrence_type=", "schedule_end_after=", "recurrence_interval=",
                                    "day_of_week=", "length=", "unit=", "api="])
